@@ -35,10 +35,10 @@ export default function WelcomePortal() {
   const [loginError, setLoginError] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
 
-  const [tenantCode, setTenantCode] = useState("KHS");
-  const [admissionNo, setAdmissionNo] = useState("1001");
-  const [phone, setPhone] = useState("0712345678");
-  const [amountKes, setAmountKes] = useState("5000");
+  const [tenantCode, setTenantCode] = useState("");
+  const [admissionNo, setAdmissionNo] = useState("");
+  const [phone, setPhone] = useState("");
+  const [amountKes, setAmountKes] = useState("");
   const [studentInfo, setStudentInfo] = useState<{
     fullName: string;
     grade: string;
@@ -274,8 +274,9 @@ export default function WelcomePortal() {
                     <label className="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">
                       Staff Email Address
                     </label>
-                    <input
+                                        <input
                       type="email"
+                      autoComplete="off"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@school.ac.ke"
@@ -288,8 +289,9 @@ export default function WelcomePortal() {
                     <label className="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">
                       Security Password
                     </label>
-                    <input
+                                        <input
                       type="password"
+                      autoComplete="new-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••••••"
