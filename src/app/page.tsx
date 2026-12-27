@@ -29,8 +29,8 @@ export default function WelcomePortal() {
   const [mode, setMode] = useState<"staff" | "parent">("staff");
   const [showReset, setShowReset] = useState(false);
 
-  const [email, setEmail] = useState("draizosongo@gmail.com");
-  const [password, setPassword] = useState("@33559283Denish");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [loginError, setLoginError] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
@@ -269,7 +269,7 @@ export default function WelcomePortal() {
               </div>
 
               {mode === "staff" ? (
-                <form onSubmit={handleStaffLogin} className="space-y-4">
+                <form onSubmit={handleStaffLogin} autoComplete="off" className="space-y-4">
                   <div>
                     <label className="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">
                       Staff Email Address

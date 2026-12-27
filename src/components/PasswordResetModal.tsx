@@ -4,7 +4,7 @@ import { useState } from "react";
 
 export default function PasswordResetModal({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<"request" | "confirm">("request");
-  const [identifier, setIdentifier] = useState("draizosongo@gmail.com");
+    const [identifier, setIdentifier] = useState("");
   const [channel, setChannel] = useState<"EMAIL" | "SMS">("SMS");
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
