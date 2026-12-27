@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  BURSAR
+  ACCOUNTANT
+  TEACHER
+  PARENT
+}
+
+enum PaymentChannel {
+  MPESA_STK
+  MPESA_C2B
+  BANK_TRANSFER
+  CASH
+}
+
+enum TxStatus {
+  PENDING
+  POSTED
+  FAILED
+  SUSPENSE
+}
+
+model Tenant {
+  id        String          @id @default(cuid())
+  name      String
+  code      String          @unique
+  users     User[]
+  students  Student[]
+  invoices  FeeInvoice[]
+  accounts  LedgerAccount[]
+  entries   JournalEntry[]
+  payments  PaymentIntent[]
+  createdAt DateTime        @default(now())
+}
+
+model User {
+  id           String             @id @default(cuid())
+  tenantId     String
+  email        String             @unique
+  phone        String?
+  fullName     String
+  passwordHash String
+  role         Role               @default(BURSAR)
+  isActive     Boolean            @default(true)
+  tenant       Tenant             @relation(fields: [tenantId], references: [id])
+  resetOtps    PasswordResetOtp[]
+  createdAt    DateTime           @default(now())
+
+  @@index([tenantId])
+}
+
+model PasswordResetOtp {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel     String
+  destination String
+  codeHash    String
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model Student {
+  id          String          @id @default(cuid())
+  tenantId    String
+  admissionNo String
+  fullName    String
+  grade       String
+  guardianTel String?
+  tenant      Tenant          @relation(fields: [tenantId], references: [id])
+  invoices    FeeInvoice[]
+  payments    PaymentIntent[]
+  createdAt   DateTime        @default(now())
+
+  @@unique([tenantId, admissionNo])
+}
+
+model FeeInvoice {
+  id          String   @id @default(cuid())
+  tenantId    String
+  studentId   String
+  term        String
+  description String
+  amountKes   Decimal  @db.Decimal(14, 2)
+  issuedAt    DateTime @default(now())
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  student     Student  @relation(fields: [studentId], references: [id])
+
+  @@index([tenantId, studentId])
+}
+
+model LedgerAccount {
+  id       String        @id @default(cuid())
+  tenantId String
+  code     String
+  name     String
+  type     String
+  tenant   Tenant        @relation(fields: [tenantId], references: [id])
+  lines    JournalLine[]
+
+  @@unique([tenantId, code])
+}
+
+model JournalEntry {
+  id          String        @id @default(cuid())
+  tenantId    String
+  reference   String        @unique
+  description String
+  postedAt    DateTime      @default(now())
+  tenant      Tenant        @relation(fields: [tenantId], references: [id])
+  lines       JournalLine[]
+
+  @@index([tenantId])
+}
+
+model JournalLine {
+  id        String        @id @default(cuid())
+  entryId   String
+  accountId String
+  debit     Decimal       @default(0) @db.Decimal(14, 2)
+  credit    Decimal       @default(0) @db.Decimal(14, 2)
+  entry     JournalEntry  @relation(fields: [entryId], references: [id])
+  account   LedgerAccount @relation(fields: [accountId], references: [id])
+
+  @@index([accountId])
+  @@index([entryId])
+}
+
+model PaymentIntent {
+  id                String         @id @default(cuid())
+  tenantId          String
+  studentId         String?
+  channel           PaymentChannel
+  amountKes         Decimal        @db.Decimal(14, 2)
+  status            TxStatus       @default(PENDING)
+  checkoutRequestId String?        @unique
+  externalReceipt   String?        @unique
+  rawPayload        Json?
+  createdAt         DateTime       @default(now())
+  tenant            Tenant         @relation(fields: [tenantId], references: [id])
+  student           Student?       @relation(fields: [studentId], references: [id])
+
+  @@index([tenantId, status])
+}
