@@ -1,8 +1,14 @@
-import { NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME } from "@/lib/auth";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function POST() {
-  const res = NextResponse.json({ ok: true });
-  res.cookies.delete(SESSION_COOKIE_NAME);
+export async function POST(req: NextRequest) {
+  const redirectUrl = new URL("/", req.url);
+  const res = NextResponse.redirect(redirectUrl, { status: 303 });
+  res.cookies.set("masomodesk_session", "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
   return res;
 }
