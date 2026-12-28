@@ -10,10 +10,13 @@ datasource db {
 enum Role {
   SUPER_ADMIN
   ADMIN
+  PRINCIPAL
   BURSAR
   ACCOUNTANT
   TEACHER
+  LIBRARIAN
   PARENT
+  STUDENT
 }
 
 enum PaymentChannel {
@@ -21,6 +24,7 @@ enum PaymentChannel {
   MPESA_C2B
   BANK_TRANSFER
   CASH
+  CHEQUE
 }
 
 enum TxStatus {
@@ -28,33 +32,57 @@ enum TxStatus {
   POSTED
   FAILED
   SUSPENSE
+  REVERSED
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CurriculumTrack {
+  CBC
+  KCSE_844
 }
 
 model Tenant {
-  id        String          @id @default(cuid())
-  name      String
-  code      String          @unique
-  users     User[]
-  students  Student[]
-  invoices  FeeInvoice[]
-  accounts  LedgerAccount[]
-  entries   JournalEntry[]
-  payments  PaymentIntent[]
-  createdAt DateTime        @default(now())
+  id           String                @id @default(cuid())
+  name         String
+  code         String                @unique
+  county       String?               @default("Kiambu")
+  users        User[]
+  students     Student[]
+  invoices     FeeInvoice[]
+  accounts     LedgerAccount[]
+  entries      JournalEntry[]
+  payments     PaymentIntent[]
+  auditLogs    AuditLog[]
+  approvals    ApprovalRequest[]
+  rates        StatutoryRate[]
+  assessments  AssessmentRecord[]
+  attendances  AttendanceRecord[]
+  staff        StaffProfile[]
+  libraryLoans LibraryLoan[]
+  transports   TransportAllocation[]
+  createdAt    DateTime              @default(now())
 }
 
 model User {
-  id           String             @id @default(cuid())
-  tenantId     String
-  email        String             @unique
-  phone        String?
-  fullName     String
-  passwordHash String
-  role         Role               @default(BURSAR)
-  isActive     Boolean            @default(true)
-  tenant       Tenant             @relation(fields: [tenantId], references: [id])
-  resetOtps    PasswordResetOtp[]
-  createdAt    DateTime           @default(now())
+  id                String             @id @default(cuid())
+  tenantId          String
+  email             String             @unique
+  phone             String?
+  fullName          String
+  passwordHash      String
+  role              Role               @default(BURSAR)
+  isActive          Boolean            @default(true)
+  tenant            Tenant             @relation(fields: [tenantId], references: [id])
+  resetOtps         PasswordResetOtp[]
+  auditLogs         AuditLog[]
+  requestedActions  ApprovalRequest[]  @relation("MakerUser")
+  approvedActions   ApprovalRequest[]  @relation("CheckerUser")
+  createdAt         DateTime           @default(now())
 
   @@index([tenantId])
 }
@@ -73,17 +101,77 @@ model PasswordResetOtp {
   @@index([userId, expiresAt])
 }
 
-model Student {
-  id          String          @id @default(cuid())
+model AuditLog {
+  id        String   @id @default(cuid())
+  tenantId  String
+  actorId   String?
+  entity    String
+  entityId  String
+  action    String
+  oldValue  Json?
+  newValue  Json?
+  createdAt DateTime @default(now())
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  actor     User?    @relation(fields: [actorId], references: [id])
+
+  @@index([tenantId, createdAt])
+}
+
+model ApprovalRequest {
+  id          String         @id @default(cuid())
   tenantId    String
-  admissionNo String
-  fullName    String
-  grade       String
-  guardianTel String?
-  tenant      Tenant          @relation(fields: [tenantId], references: [id])
-  invoices    FeeInvoice[]
-  payments    PaymentIntent[]
-  createdAt   DateTime        @default(now())
+  makerId     String
+  checkerId   String?
+  actionType  String
+  targetId    String
+  reason      String
+  payload     Json
+  status      ApprovalStatus @default(PENDING)
+  reviewedAt  DateTime?
+  createdAt   DateTime       @default(now())
+  tenant      Tenant         @relation(fields: [tenantId], references: [id])
+  maker       User           @relation("MakerUser", fields: [makerId], references: [id])
+  checker     User?          @relation("CheckerUser", fields: [checkerId], references: [id])
+
+  @@index([tenantId, status])
+}
+
+model StatutoryRate {
+  id            String    @id @default(cuid())
+  tenantId      String
+  code          String
+  label         String
+  employeeRate  Decimal   @db.Decimal(6, 4)
+  employerRate  Decimal   @db.Decimal(6, 4)
+  flatAmountKes Decimal   @default(0) @db.Decimal(14, 2)
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, code, effectiveFrom])
+}
+model Student {
+  id             String                @id @default(cuid())
+  tenantId       String
+  admissionNo    String
+  kemisUpi       String?
+  fullName       String
+  gender         String?               @default("F")
+  grade          String
+  stream         String?               @default("East")
+  curriculum     CurriculumTrack       @default(CBC)
+  boardingStatus String                @default("DAY")
+  guardianName   String?
+  guardianTel    String?
+  medicalNotes   String?
+  tenant         Tenant                @relation(fields: [tenantId], references: [id])
+  invoices       FeeInvoice[]
+  payments       PaymentIntent[]
+  assessments    AssessmentRecord[]
+  attendances    AttendanceRecord[]
+  libraryLoans   LibraryLoan[]
+  transports     TransportAllocation[]
+  createdAt      DateTime              @default(now())
 
   @@unique([tenantId, admissionNo])
 }
@@ -93,6 +181,7 @@ model FeeInvoice {
   tenantId    String
   studentId   String
   term        String
+  voteHead    String   @default("TUITION")
   description String
   amountKes   Decimal  @db.Decimal(14, 2)
   issuedAt    DateTime @default(now())
@@ -154,4 +243,77 @@ model PaymentIntent {
   student           Student?       @relation(fields: [studentId], references: [id])
 
   @@index([tenantId, status])
+}
+
+model AssessmentRecord {
+  id          String          @id @default(cuid())
+  tenantId    String
+  studentId   String
+  term        String
+  subject     String
+  curriculum  CurriculumTrack @default(CBC)
+  score       Decimal         @db.Decimal(6, 2)
+  gradeOrBand String
+  remarks     String?
+  createdAt   DateTime        @default(now())
+  tenant      Tenant          @relation(fields: [tenantId], references: [id])
+  student     Student         @relation(fields: [studentId], references: [id])
+
+  @@index([tenantId, term])
+}
+
+model AttendanceRecord {
+  id        String   @id @default(cuid())
+  tenantId  String
+  studentId String
+  dateStr   String
+  status    String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  student   Student  @relation(fields: [studentId], references: [id])
+
+  @@unique([tenantId, studentId, dateStr])
+}
+
+model StaffProfile {
+  id             String   @id @default(cuid())
+  tenantId       String
+  fullName       String
+  tscNumber      String?
+  department     String
+  phone          String?
+  basicSalaryKes Decimal  @db.Decimal(14, 2)
+  allowancesKes  Decimal  @default(0) @db.Decimal(14, 2)
+  saccoDeductKes Decimal  @default(0) @db.Decimal(14, 2)
+  createdAt      DateTime @default(now())
+  tenant         Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+}
+
+model LibraryLoan {
+  id          String    @id @default(cuid())
+  tenantId    String
+  studentId   String
+  bookTitle   String
+  accessionNo String
+  dueDate     DateTime
+  returnedAt  DateTime?
+  fineKes     Decimal   @default(0) @db.Decimal(14, 2)
+  tenant      Tenant    @relation(fields: [tenantId], references: [id])
+  student     Student   @relation(fields: [studentId], references: [id])
+
+  @@index([tenantId, returnedAt])
+}
+
+model TransportAllocation {
+  id         String   @id @default(cuid())
+  tenantId   String
+  studentId  String
+  routeName  String
+  vehicleReg String
+  termFeeKes Decimal  @db.Decimal(14, 2)
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  student    Student  @relation(fields: [studentId], references: [id])
+
+  @@index([tenantId])
 }

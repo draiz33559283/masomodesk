@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SuspenseAllocator from "./SuspenseAllocator";
 import UserManagementPanel from "./UserManagementPanel";
+import AcademicsPanel from "./AcademicsPanel";
+import CampusOpsPanel from "./CampusOpsPanel";
+import GovernancePanel from "./GovernancePanel";
 
 export interface AccountSummary {
   id: string;
@@ -123,6 +126,30 @@ export default function DashboardWorkspace({
   ]);
   const [newNoticeTitle, setNewNoticeTitle] = useState("");
   const [newNoticeBody, setNewNoticeBody] = useState("");
+  const [minArrears, setMinArrears] = useState("1000");
+  const [arrearsNote, setArrearsNote] = useState("Kindly clear before mid-term.");
+  const [arrearsBusy, setArrearsBusy] = useState(false);
+  const [arrearsResult, setArrearsResult] = useState("");
+
+async function handleSendArrearsSms() {
+  setArrearsBusy(true);
+  setArrearsResult("");
+  const res = await fetch("/api/notifications/arrears", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      minBalanceKes: Number(minArrears || 1),
+      customNote: arrearsNote,
+    }),
+  });
+  const data = await res.json();
+  setArrearsBusy(false);
+  if (!res.ok) {
+    setArrearsResult(data.error || "Failed to send reminders");
+    return;
+  }
+  setArrearsResult(`Dispatched ${data.sentCount} of ${data.matchedCount} fee arrears SMS reminders (${data.mode}).`);
+}
 
   const canManageUsers = session.role === "SUPER_ADMIN" || session.role === "ADMIN";
   const totalCollected = payments
@@ -520,41 +547,56 @@ export default function DashboardWorkspace({
                 </h2>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs text-left">
-                    <thead className="text-slate-400 border-b border-slate-800">
-                      <tr>
-                        <th className="py-2">Channel</th>
-                        <th className="py-2">Receipt / Ref</th>
-                        <th className="py-2">Student</th>
-                        <th className="py-2">Status</th>
-                        <th className="py-2 text-right">Amount (KES)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800">
-                      {payments.map((p) => (
-                        <tr key={p.id}>
-                          <td className="py-2.5 font-medium">{p.channel}</td>
-                          <td className="py-2.5 font-mono">
-                            {p.externalReceipt ?? p.checkoutRequestId ?? "-"}
-                          </td>
-                          <td className="py-2.5">{p.studentLabel}</td>
-                          <td className="py-2.5">
-                            <span
-                              className={`px-2 py-0.5 rounded font-semibold ${
-                                p.status === "POSTED"
-                                  ? "bg-emerald-950 text-emerald-300"
-                                  : p.status === "SUSPENSE"
-                                  ? "bg-amber-950 text-amber-300"
-                                  : "bg-slate-800 text-slate-300"
-                              }`}
-                            >
-                              {p.status}
-                            </span>
-                          </td>
-                          <td className="py-2.5 text-right font-mono">{Number(p.amountKes).toFixed(2)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+  <thead className="text-slate-400 border-b border-slate-800">
+    <tr>
+      <th className="py-2">Channel</th>
+      <th className="py-2">Receipt / Ref</th>
+      <th className="py-2">Student</th>
+      <th className="py-2">Status</th>
+      <th className="py-2 text-right">Amount (KES)</th>
+      <th className="py-2 text-right">Official Receipt</th>
+    </tr>
+  </thead>
+  <tbody className="divide-y divide-slate-800">
+    {payments.map((p) => (
+      <tr key={p.id}>
+        <td className="py-2.5 font-medium">{p.channel}</td>
+        <td className="py-2.5 font-mono">
+          {p.externalReceipt ?? p.checkoutRequestId ?? "-"}
+        </td>
+        <td className="py-2.5">{p.studentLabel}</td>
+        <td className="py-2.5">
+          <span
+            className={`px-2 py-0.5 rounded font-semibold ${
+              p.status === "POSTED"
+                ? "bg-emerald-950 text-emerald-300"
+                : p.status === "SUSPENSE"
+                ? "bg-amber-950 text-amber-300"
+                : "bg-slate-800 text-slate-300"
+            }`}
+          >
+            {p.status}
+          </span>
+        </td>
+        <td className="py-2.5 text-right font-mono">
+          {Number(p.amountKes).toFixed(2)}
+        </td>
+        <td className="py-2.5 text-right">
+          {p.status === "POSTED" ? (
+            <Link
+              href={`/receipt/${p.id}`}
+              className="text-emerald-400 hover:underline font-semibold"
+            >
+              Receipt ↗
+            </Link>
+          ) : (
+            <span className="text-slate-500">-</span>
+          )}
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</table>
                 </div>
               </section>
             </div>
