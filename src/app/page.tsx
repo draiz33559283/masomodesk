@@ -4,8 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import PasswordResetModal from "@/components/PasswordResetModal";
 
-const BRAND_LETTERS = ["M", "A", "S", "O", "M", "O", "D", "E", "S", "K"];
-
 const SYSTEM_PILLARS = [
   {
     code: "GL-01",
@@ -14,16 +12,25 @@ const SYSTEM_PILLARS = [
   },
   {
     code: "CBC-02",
-    title: "Unified Campus Intelligence",
-    desc: "Admissions, CBC/8-4-4 assessments, biometric attendance & parent communications.",
+    title: "KEMIS & Dual Curriculum",
+    desc: "Ministry of Education KEMIS exports, CBC rubrics, self-contained 8-4-4 & digital roll call.",
   },
   {
     code: "RBAC-03",
-    title: "Zero-Trust Multi-Tenant Security",
-    desc: "Tenant-isolated school vaults with SMS/Email OTP recovery and audit trails.",
+    title: "Governance & Statutory Payroll",
+    desc: "Maker-Checker approvals, immutable audit logs, and KRA-compliant SHIF/Housing Levy payroll.",
   },
 ];
 
+async function parseResponseSafely(res: Response) {
+  const raw = await res.text();
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return { error: `Server returned HTTP ${res.status}. Please retry in a moment.` };
+  }
+}
 export default function WelcomePortal() {
   const router = useRouter();
   const [mode, setMode] = useState<"staff" | "parent">("staff");
@@ -57,8 +64,8 @@ export default function WelcomePortal() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Invalid credentials");
+      const data = await parseResponseSafely(res);
+      if (!res.ok) throw new Error(data.error || `Sign in failed (HTTP ${res.status})`);
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
@@ -67,16 +74,15 @@ export default function WelcomePortal() {
       setLoginLoading(false);
     }
   }
-
   async function handleCheckBalance() {
     setPayStatus(null);
     setStudentInfo(null);
     try {
       const res = await fetch(`/api/ledger/summary?tenant=${encodeURIComponent(tenantCode)}`);
-      const data = await res.json();
+      const data = await parseResponseSafely(res);
       if (!res.ok) throw new Error(data.error || "School code not found");
       const match = (
-        data.studentBalances as Array<{
+        (data.studentBalances ?? []) as Array<{
           admissionNo: string;
           fullName: string;
           grade: string;
@@ -109,7 +115,7 @@ export default function WelcomePortal() {
           amountKes: Number(amountKes),
         }),
       });
-      const data = await res.json();
+      const data = await parseResponseSafely(res);
       if (!res.ok) throw new Error(data.error || "Payment initiation failed");
       setPayStatus({
         type: "ok",
@@ -125,318 +131,281 @@ export default function WelcomePortal() {
     }
   }
   return (
-    <main className="min-h-screen bg-[#050811] text-slate-100 relative overflow-hidden flex flex-col justify-between">
-      <div
-        className="absolute inset-0 opacity-25 pointer-events-none"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, rgba(99,102,241,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(16,185,129,0.12) 1px, transparent 1px)",
-          backgroundSize: "48px 48px",
-        }}
-      />
-      <div className="absolute -top-36 -left-32 w-[480px] h-[480px] rounded-full bg-indigo-600/25 blur-[130px] pointer-events-none" />
-      <div className="absolute bottom-[-140px] right-[-100px] w-[520px] h-[520px] rounded-full bg-emerald-500/20 blur-[140px] pointer-events-none" />
-
-      <header className="relative z-20 border-b border-white/10 bg-slate-950/60 backdrop-blur-xl">
+    <main className="min-h-screen bg-slate-50 text-slate-900 flex flex-col justify-between">
+      <header className="border-b border-slate-200 bg-white">
         <div className="max-w-6xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 via-cyan-400 to-indigo-500 p-[1.5px] shadow-lg shadow-emerald-500/20">
-              <div className="w-full h-full rounded-[10px] bg-slate-950 flex items-center justify-center font-black text-xs text-emerald-400 tracking-tighter">
-                MD
-              </div>
+            <div className="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-xs tracking-tight">
+              MD
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-extrabold tracking-wider text-sm text-white">MASOMODESK</span>
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  v2.0 CORE
+                <span className="font-bold tracking-tight text-base text-slate-900">MasomoDesk ERP</span>
+                <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                  Enterprise v2.0
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
-                By <span className="text-cyan-300 font-medium">Osongo Tech Solution</span> • Ruiru &amp; Nairobi
+              <p className="text-xs text-slate-500">
+                Engineered by <strong className="text-slate-700">Osongo Tech Solution</strong> • Ruiru &amp; Nairobi
               </p>
             </div>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 font-mono text-[11px] text-slate-300">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>DARAJA M-PESA &amp; BANK IPN ONLINE</span>
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 font-mono text-[11px] text-slate-700">
+            <span className="w-2 h-2 rounded-full bg-emerald-600" />
+            <span>M-PESA DARAJA &amp; BANK IPN ONLINE</span>
           </div>
         </div>
       </header>
 
-      <div className="relative z-20 max-w-6xl w-full mx-auto px-6 py-10 md:py-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-        <section className="lg:col-span-7 space-y-7">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-400/25 text-indigo-300 text-xs font-medium">
-            <span className="text-emerald-400">◆</span>
-            <span>NEXT-GENERATION KENYAN SCHOOL ERP &amp; TREASURY ENGINE</span>
+      <div className="max-w-6xl w-full mx-auto px-6 py-10 md:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <section className="lg:col-span-7 space-y-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-slate-900 text-white text-xs font-medium">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            <span>Kenyan School Management &amp; Treasury Platform</span>
           </div>
 
-          <div className="space-y-3">
-            <p className="text-xs font-mono uppercase tracking-[0.35em] text-slate-400">
-              WELCOME TO THE FUTURE OF CAMPUS MANAGEMENT
-            </p>
-
-            <div className="flex flex-wrap gap-1.5 sm:gap-2">
-              {BRAND_LETTERS.map((letter, idx) => (
-                <span
-                  key={idx}
-                  className="w-8 h-9 sm:w-10 sm:h-11 rounded-lg bg-gradient-to-b from-slate-800/90 to-slate-950 border border-cyan-400/30 shadow-[0_0_20px_rgba(34,211,238,0.12)] flex items-center justify-center font-black text-base sm:text-lg text-cyan-200"
-                >
-                  {letter}
-                </span>
-              ))}
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.12] text-white pt-2">
+          <div className="space-y-4">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.12] text-slate-900">
               Precision School Operations.{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-cyan-300 to-indigo-400">
-                Zero Unreconciled Shillings.
-              </span>
+              <span className="text-emerald-700">Zero Unreconciled Shillings.</span>
             </h1>
 
-            <p className="text-sm sm:text-base text-slate-300/90 max-w-xl leading-relaxed">
-              Engineered by <strong className="text-white">Osongo Tech Solution</strong> —{" "}
-              <span className="italic text-cyan-300">Innovation Beyond</span>. Built for Kenyan schools to unify CBC/8-4-4 academics, instant M-Pesa Express fee collection, and banking-grade double-entry accounting.
+            <p className="text-sm sm:text-base text-slate-600 max-w-xl leading-relaxed">
+              Built by <strong className="text-slate-900">Osongo Tech Solution</strong> for Kenyan schools to unify CBC &amp; 8-4-4 academics, instant M-Pesa Express &amp; PayBill C2B fee reconciliation, KEMIS reporting, and double-entry accounting.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
             {SYSTEM_PILLARS.map((item) => (
               <div
                 key={item.code}
-                className="rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 hover:border-cyan-400/30 p-4 backdrop-blur-md transition"
+                className="rounded-xl bg-white border border-slate-200 p-4 shadow-xs"
               >
-                <span className="text-[10px] font-mono font-bold text-emerald-400 tracking-widest">
+                <span className="text-[11px] font-mono font-bold text-emerald-700">
                   {item.code}
                 </span>
-                <h2 className="text-xs font-bold text-white mt-1">{item.title}</h2>
-                <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">{item.desc}</p>
+                <h2 className="text-xs font-bold text-slate-900 mt-1">{item.title}</h2>
+                <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </div>
         </section>
         <section className="lg:col-span-5">
-          <div className="rounded-3xl p-[1px] bg-gradient-to-b from-cyan-400/40 via-indigo-500/25 to-emerald-500/30 shadow-[0_25px_70px_rgba(0,0,0,0.75)]">
-            <div className="rounded-[23px] bg-slate-950/90 backdrop-blur-2xl p-7 sm:p-8">
-              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-900/90 border border-white/10 mb-6 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setMode("staff")}
-                  className={`py-2.5 rounded-xl font-semibold transition ${
-                    mode === "staff"
-                      ? "bg-gradient-to-r from-indigo-600 to-cyan-600 text-white shadow-lg shadow-indigo-500/25"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  Staff Command Login
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode("parent")}
-                  className={`py-2.5 rounded-xl font-semibold transition ${
-                    mode === "parent"
-                      ? "bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-500/25"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  Parent M-Pesa Pay
-                </button>
-              </div>
+          <div className="rounded-2xl bg-white border border-slate-200 shadow-lg p-6 sm:p-8">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200 mb-6 text-xs">
+              <button
+                type="button"
+                onClick={() => setMode("staff")}
+                className={`py-2.5 rounded-lg font-semibold transition ${
+                  mode === "staff"
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Staff Portal Login
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("parent")}
+                className={`py-2.5 rounded-lg font-semibold transition ${
+                  mode === "parent"
+                    ? "bg-emerald-700 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Parent M-Pesa Pay
+              </button>
+            </div>
 
-              <div className="flex items-center gap-3.5 pb-5 mb-6 border-b border-white/10">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 p-[1.5px] shrink-0 shadow-md shadow-amber-500/20">
-                  <div className="w-full h-full rounded-[14px] bg-slate-950 flex flex-col items-center justify-center">
-                    <span className="text-base leading-none">🛡️</span>
-                    <span className="text-[8px] font-black tracking-widest text-amber-400 mt-0.5">
-                      KHS
-                    </span>
-                  </div>
-                </div>
+            <div className="flex items-center gap-3.5 pb-5 mb-6 border-b border-slate-200">
+              <div className="w-11 h-11 rounded-xl bg-slate-900 text-white flex flex-col items-center justify-center shrink-0">
+                <span className="text-xs font-extrabold tracking-wider text-emerald-400">KHS</span>
+              </div>
+              <div>
+                <p className="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-semibold">
+                  Verified School Tenant
+                </p>
+                <h2 className="text-base font-bold text-slate-900">
+                  Kenya Highridge Academy
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {mode === "staff"
+                    ? "Principal, Bursar & Administrator Console"
+                    : "Real-Time Fee Balance & STK Express Gateway"}
+                </p>
+              </div>
+            </div>
+
+            {mode === "staff" ? (
+              <form onSubmit={handleStaffLogin} autoComplete="off" className="space-y-4">
                 <div>
-                  <p className="text-[10px] font-mono uppercase tracking-widest text-emerald-400">
-                    VERIFIED CAMPUS TENANT
-                  </p>
-                  <h2 className="text-base font-bold text-white tracking-wide">
-                    KENYA HIGHRIDGE ACADEMY
-                  </h2>
-                  <p className="text-[11px] text-slate-400">
-                    {mode === "staff"
-                      ? "Bursar, Principal & Admin Console"
-                      : "Real-Time Balance & STK Express Gateway"}
-                  </p>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Staff Email Address
+                  </label>
+                  <input
+                    type="email"
+                    autoComplete="off"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@school.ac.ke"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-300 focus:border-slate-900 focus:bg-white focus:outline-none px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition"
+                    required
+                  />
                 </div>
-              </div>
 
-              {mode === "staff" ? (
-                <form onSubmit={handleStaffLogin} autoComplete="off" className="space-y-4">
-                  <div>
-                    <label className="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">
-                      Staff Email Address
-                    </label>
-                                        <input
-                      type="email"
-                      autoComplete="off"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@school.ac.ke"
-                      className="w-full rounded-xl bg-slate-900/90 border border-slate-700/80 focus:border-cyan-400 focus:outline-none px-4 py-3 text-sm text-white placeholder-slate-500 transition"
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-300 focus:border-slate-900 focus:bg-white focus:outline-none px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition"
+                    required
+                  />
+                </div>
+
+                <div className="flex items-center justify-between text-xs pt-0.5">
+                  <label className="inline-flex items-center gap-2 text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={remember}
+                      onChange={(e) => setRemember(e.target.checked)}
+                      className="rounded border-slate-300 accent-slate-900"
+                    />
+                    <span>Keep session active</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowReset(true)}
+                    className="text-emerald-700 hover:text-emerald-800 font-semibold transition"
+                  >
+                    Forgot Password? (OTP)
+                  </button>
+                </div>
+
+                {loginError && (
+                  <div className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3.5 py-2.5 text-center font-medium">
+                    {loginError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loginLoading}
+                  className="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 font-semibold text-sm text-white transition disabled:opacity-50"
+                >
+                  {loginLoading ? "Signing in..." : "Sign In to Command Center"}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleStkPay} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    School Code &amp; Student Admission No.
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <input
+                      value={tenantCode}
+                      onChange={(e) => setTenantCode(e.target.value.toUpperCase())}
+                      placeholder="KHS"
+                      className="rounded-lg bg-slate-50 border border-slate-300 px-3 py-2.5 text-xs font-mono text-center text-slate-900 focus:border-emerald-700 focus:outline-none"
                       required
                     />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">
-                      Security Password
-                    </label>
-                                        <input
-                      type="password"
-                      autoComplete="new-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••••••"
-                      className="w-full rounded-xl bg-slate-900/90 border border-slate-700/80 focus:border-cyan-400 focus:outline-none px-4 py-3 text-sm text-white placeholder-slate-500 transition"
+                    <input
+                      value={admissionNo}
+                      onChange={(e) => setAdmissionNo(e.target.value)}
+                      placeholder="1001"
+                      className="rounded-lg bg-slate-50 border border-slate-300 px-3 py-2.5 text-xs font-mono text-center text-slate-900 focus:border-emerald-700 focus:outline-none"
                       required
                     />
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs pt-0.5">
-                    <label className="inline-flex items-center gap-2 text-slate-300 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={remember}
-                        onChange={(e) => setRemember(e.target.checked)}
-                        className="rounded border-slate-600 bg-slate-900 accent-cyan-500"
-                      />
-                      <span>Keep session active</span>
-                    </label>
                     <button
                       type="button"
-                      onClick={() => setShowReset(true)}
-                      className="text-amber-400 hover:text-amber-300 font-semibold transition"
+                      onClick={handleCheckBalance}
+                      className="rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white transition"
                     >
-                      Forgot Password? (OTP)
+                      Verify
                     </button>
                   </div>
+                </div>
 
-                  {loginError && (
-                    <div className="text-xs text-rose-300 bg-rose-950/70 border border-rose-800/80 rounded-xl px-3.5 py-2.5 text-center">
-                      {loginError}
+                {studentInfo && (
+                  <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs flex items-center justify-between">
+                    <div>
+                      <p className="font-bold text-slate-900">{studentInfo.fullName}</p>
+                      <p className="text-slate-600">{studentInfo.grade}</p>
                     </div>
-                  )}
+                    <span className="font-mono font-bold text-emerald-800">
+                      Due: KES {studentInfo.balance}
+                    </span>
+                  </div>
+                )}
 
-                  <button
-                    type="submit"
-                    disabled={loginLoading}
-                    className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 via-cyan-600 to-emerald-600 hover:brightness-110 font-bold text-sm text-white tracking-wide shadow-lg shadow-cyan-500/20 transition disabled:opacity-50"
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    M-Pesa Phone Number
+                  </label>
+                  <input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="0712345678"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-xs font-mono text-slate-900 focus:border-emerald-700 focus:outline-none"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Amount to Pay (KES)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={250000}
+                    value={amountKes}
+                    onChange={(e) => setAmountKes(e.target.value)}
+                    placeholder="5000"
+                    className="w-full rounded-lg bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-xs font-mono text-slate-900 focus:border-emerald-700 focus:outline-none"
+                    required
+                  />
+                </div>
+
+                {payStatus && (
+                  <div
+                    className={`text-xs rounded-lg px-3.5 py-2.5 text-center font-medium ${
+                      payStatus.type === "ok"
+                        ? "bg-emerald-50 border border-emerald-200 text-emerald-800"
+                        : "bg-rose-50 border border-rose-200 text-rose-800"
+                    }`}
                   >
-                    {loginLoading ? "Authenticating Vault..." : "Access Command Center →"}
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={handleStkPay} className="space-y-3.5">
-                  <div>
-                    <label className="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">
-                      School Code &amp; Student Admission No.
-                    </label>
-                    <div className="grid grid-cols-3 gap-2">
-                      <input
-                        value={tenantCode}
-                        onChange={(e) => setTenantCode(e.target.value.toUpperCase())}
-                        placeholder="KHS"
-                        className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-xs font-mono text-center text-white focus:border-emerald-400 focus:outline-none"
-                        required
-                      />
-                      <input
-                        value={admissionNo}
-                        onChange={(e) => setAdmissionNo(e.target.value)}
-                        placeholder="1001"
-                        className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-xs font-mono text-center text-white focus:border-emerald-400 focus:outline-none"
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={handleCheckBalance}
-                        className="rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition"
-                      >
-                        Verify
-                      </button>
-                    </div>
+                    {payStatus.msg}
                   </div>
+                )}
 
-                  {studentInfo && (
-                    <div className="rounded-xl bg-slate-900/90 border border-emerald-500/30 px-3.5 py-2.5 text-xs flex items-center justify-between">
-                      <div>
-                        <p className="font-bold text-white">{studentInfo.fullName}</p>
-                        <p className="text-slate-400">{studentInfo.grade}</p>
-                      </div>
-                      <span className="font-mono font-bold text-amber-300">
-                        Due: KES {studentInfo.balance}
-                      </span>
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">
-                      M-Pesa Phone Number
-                    </label>
-                    <input
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="0712345678"
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-4 py-2.5 text-xs font-mono text-white focus:border-emerald-400 focus:outline-none"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">
-                      Amount to Pay (KES)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={250000}
-                      value={amountKes}
-                      onChange={(e) => setAmountKes(e.target.value)}
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-4 py-2.5 text-xs font-mono text-white focus:border-emerald-400 focus:outline-none"
-                      required
-                    />
-                  </div>
-
-                  {payStatus && (
-                    <div
-                      className={`text-xs rounded-xl px-3.5 py-2.5 text-center ${
-                        payStatus.type === "ok"
-                          ? "bg-emerald-950/70 border border-emerald-700 text-emerald-300"
-                          : "bg-rose-950/70 border border-rose-800 text-rose-300"
-                      }`}
-                    >
-                      {payStatus.msg}
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={payLoading}
-                    className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:brightness-110 font-bold text-sm text-white tracking-wide shadow-lg shadow-emerald-500/20 transition disabled:opacity-50"
-                  >
-                    {payLoading ? "Dispatching STK Prompt..." : "Pay Instantly via M-Pesa →"}
-                  </button>
-                </form>
-              )}
-            </div>
+                <button
+                  type="submit"
+                  disabled={payLoading}
+                  className="w-full py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 font-semibold text-sm text-white transition disabled:opacity-50"
+                >
+                  {payLoading ? "Sending M-Pesa Prompt..." : "Pay Instantly via M-Pesa"}
+                </button>
+              </form>
+            )}
           </div>
         </section>
       </div>
 
-      <footer className="relative z-20 border-t border-white/10 bg-slate-950/70 backdrop-blur-xl">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="max-w-6xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <p>
-            © 2026 <strong className="text-slate-200">Osongo Tech Solution</strong> • MasomoDesk Smart School ERP
+            © 2026 <strong className="text-slate-800">Osongo Tech Solution</strong> • MasomoDesk Enterprise School ERP
           </p>
-          <p className="font-mono text-[11px] text-emerald-400/90">
-            Double-Entry Ledger • End-to-End TLS Encrypted
+          <p className="font-mono text-[11px] text-emerald-700 font-medium">
+            Double-Entry Ledger • TLS Encrypted
           </p>
         </div>
       </footer>
